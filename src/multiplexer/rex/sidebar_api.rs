@@ -143,7 +143,7 @@ pub(crate) struct CreatedSidebar {
     pub split_id: String,
 }
 
-/// The block a sidebar process runs in, from its own environment.
+/// The block a sidebar process runs in, and the session that holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OwnBlock {
     pub session_id: String,
@@ -174,12 +174,15 @@ impl RexBackend {
         self.server.as_deref()
     }
 
-    pub(crate) fn own_block() -> Option<OwnBlock> {
-        let caller = super::Caller::from_env();
-        Some(OwnBlock {
-            session_id: caller.session?.0,
-            block_id: caller.block?.0,
-        })
+    /// The sidebar's own block and its session, or None outside a Rex pane.
+    pub(crate) fn own_block(&self) -> Result<Option<OwnBlock>> {
+        let Some(block) = &self.caller.block else {
+            return Ok(None);
+        };
+        Ok(self.caller_session()?.map(|session| OwnBlock {
+            session_id: session.0,
+            block_id: block.0.clone(),
+        }))
     }
 
     pub(crate) fn sidebar_views(&self) -> Result<Vec<View>> {

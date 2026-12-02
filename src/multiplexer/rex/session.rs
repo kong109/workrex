@@ -340,7 +340,7 @@ impl RexBackend {
                 json!({ "label": full_name, "initial_windows": [window] }),
             )
             .context("Failed to create Rex session")?;
-        let origin = self.caller.session.clone();
+        let origin = self.caller_session().ok().flatten();
         self.update_records(|records| {
             records
                 .names

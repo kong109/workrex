@@ -588,7 +588,7 @@ pub fn run(
         && initial_config.session_grouping() == config::SessionGrouping::SourceTab
     {
         let mux = create_backend(detect_backend());
-        if let Ok(Some(tab)) = mux.current_source_tab() {
+        if let Some(tab) = mux.source_tab_for_grouping() {
             let project_name = git::get_main_worktree_root()
                 .ok()
                 .and_then(|root| root.file_name().map(|n| n.to_string_lossy().into_owned()))

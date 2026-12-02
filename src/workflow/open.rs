@@ -454,7 +454,7 @@ pub fn open(
         {
             options.window_session_name = None;
             if context.config.session_grouping() == crate::config::SessionGrouping::SourceTab
-                && let Ok(Some(tab)) = context.mux.current_source_tab()
+                && let Some(tab) = context.mux.source_tab_for_grouping()
             {
                 let project_name = context
                     .main_worktree_root

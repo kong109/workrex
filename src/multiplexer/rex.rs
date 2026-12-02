@@ -942,9 +942,12 @@ pub fn in_rex_terminal() -> bool {
     std::env::var("REX_BLOCK").is_ok_and(|value| !value.is_empty())
 }
 
-/// The Rex pane workrex runs in, from `REX_SESSION` and `REX_BLOCK`.
+/// The Rex pane workrex runs in, from `REX_SESSION` and `REX_BLOCK`. Rex
+/// Server preview.23 and later set only `REX_BLOCK` in new terminals, so read
+/// the session through [`RexBackend::caller_session`].
 #[derive(Debug, Default)]
 struct Caller {
+    /// An explicit `REX_SESSION`, which overrides the block's own session.
     session: Option<SessionId>,
     block: Option<BlockId>,
     /// The block a dashboard layer was opened over.
@@ -1403,9 +1406,21 @@ impl RexBackend {
             .collect())
     }
 
+    /// The session workrex was run from: `REX_SESSION` when set, else the
+    /// session that holds `REX_BLOCK`.
+    fn caller_session(&self) -> Result<Option<SessionId>> {
+        if let Some(session) = &self.caller.session {
+            return Ok(Some(session.clone()));
+        }
+        match &self.caller.block {
+            Some(block) => self.session_of(block),
+            None => Ok(None),
+        }
+    }
+
     fn current_view(&self) -> Result<Option<SessionView>> {
-        match &self.caller.session {
-            Some(session) => found(self.view(session)),
+        match self.caller_session()? {
+            Some(session) => found(self.view(&session)),
             None => Ok(None),
         }
     }
@@ -1420,8 +1435,7 @@ impl RexBackend {
             return Ok(self.view(&session)?);
         }
         Err(anyhow!(
-            "Cannot tell which Rex session to use. Run {BIN} inside a Rex pane \
-             or set REX_SESSION."
+            "Cannot tell which Rex session to use. Run {BIN} inside a Rex pane."
         ))
     }
 
@@ -1638,7 +1652,10 @@ impl RexBackend {
 
     /// The Rex.app client that `shows_caller` allows a jump to switch.
     fn app_showing_caller(&self) -> Result<Option<ClientId>> {
-        let (Some(session), Some(block)) = (&self.caller.session, &self.caller.block) else {
+        let Some(block) = &self.caller.block else {
+            return Ok(None);
+        };
+        let Some(session) = self.caller_session()? else {
             return Ok(None);
         };
         let Some(owner) = found(self.block_call::<SizeReport>(block, "size", json!({})))?
@@ -1647,7 +1664,7 @@ impl RexBackend {
             return Ok(None);
         };
         let clients: ClientList = self.api("client.list", json!({}))?;
-        Ok(shows_caller(&clients, &owner, session).then_some(owner))
+        Ok(shows_caller(&clients, &owner, &session).then_some(owner))
     }
 
     /// Asks `app` to show `session`, at `window` if given. A refusal comes
@@ -1811,7 +1828,7 @@ impl RexBackend {
     fn labeled_session(&self, label: &str) -> Result<Option<SessionId>> {
         Ok(prefer_current(
             self.sessions_labeled(label)?,
-            self.caller.session.as_ref(),
+            self.caller_session()?.as_ref(),
         ))
     }
 
@@ -1853,11 +1870,7 @@ impl Multiplexer for RexBackend {
     }
 
     fn current_session_id(&self) -> Result<Option<String>> {
-        Ok(self
-            .caller
-            .session
-            .as_ref()
-            .map(|session| session.0.clone()))
+        Ok(self.caller_session()?.map(|session| session.0))
     }
 
     fn current_source_tab(&self) -> Result<Option<super::SourceTab>> {
