@@ -3336,6 +3336,16 @@ mod tests {
             self
         }
 
+        /// A pane in a terminal from Rex Server preview.23 on, which sets
+        /// `REX_BLOCK` but not `REX_SESSION`.
+        pub(super) fn in_block(mut self, block: &str) -> Self {
+            self.rex.caller = Caller {
+                block: Some(BlockId(block.into())),
+                ..Caller::default()
+            };
+            self
+        }
+
         pub(super) fn calls(&self, needle: &str) -> Vec<String> {
             std::fs::read_to_string(self.dir.path().join("calls"))
                 .unwrap_or_default()
@@ -3344,6 +3354,54 @@ mod tests {
                 .map(str::to_string)
                 .collect()
         }
+    }
+
+    const FIXTURE_SESSION: &str = "session:01a19e60-6410-7e09-a3ee-f675512a3a06";
+    const FIXTURE_BLOCK: &str = "block:01a19e60-6442-727c-b026-9bb98fffd538";
+    const FIXTURE_WINDOW: &str = "window:01a19e60-645f-7b81-a5b3-80f93f61518c";
+
+    fn resolving_fake() -> FakeRex {
+        FakeRex::new(&[("target.resolve", RESOLVE), ("session.view", VIEW)])
+    }
+
+    #[test]
+    fn a_pane_with_only_a_block_finds_its_source_tab() {
+        let fake = resolving_fake().in_block(FIXTURE_BLOCK);
+        let tab = fake
+            .rex
+            .current_source_tab()
+            .unwrap()
+            .expect("a source tab");
+        assert_eq!(tab.id, FIXTURE_WINDOW);
+        assert_eq!(tab.label, "wr-feat-a");
+        assert_eq!(tab.session_id, FIXTURE_SESSION);
+        assert_eq!(tab.session_label, "fixture");
+    }
+
+    #[test]
+    fn a_pane_with_only_a_block_knows_its_session_and_window() {
+        let fake = resolving_fake().in_block(FIXTURE_BLOCK);
+        assert_eq!(
+            fake.rex.current_session_id().unwrap().as_deref(),
+            Some(FIXTURE_SESSION)
+        );
+        assert_eq!(
+            fake.rex.current_window_name().unwrap().as_deref(),
+            Some("wr-feat-a")
+        );
+        assert_eq!(fake.calls("target.resolve").len(), 1, "resolved once");
+    }
+
+    #[test]
+    fn a_pane_with_rex_session_set_skips_resolving_its_block() {
+        let fake = resolving_fake().in_pane(FIXTURE_SESSION, FIXTURE_BLOCK);
+        let tab = fake
+            .rex
+            .current_source_tab()
+            .unwrap()
+            .expect("a source tab");
+        assert_eq!(tab.id, FIXTURE_WINDOW);
+        assert!(fake.calls("target.resolve").is_empty());
     }
 
     #[test]
