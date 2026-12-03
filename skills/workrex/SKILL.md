@@ -26,11 +26,14 @@ run the commands. The new agents perform the code exploration and implementation
 A Rex **session** is a workspace. A Rex CLI **window** is a tab in that session.
 A terminal pane is a **block**. Session, window, and block IDs are distinct.
 
-Rex sets `REX_SERVER`, `REX_SESSION`, and `REX_BLOCK` in terminal processes.
-Use the inherited IDs for operations requested here or beside this agent. The
-user may be viewing another session. An explicit user target takes precedence.
+Rex sets `REX_SERVER` and `REX_BLOCK` in terminal processes. Rex commands
+run in the session that contains `REX_BLOCK` unless you pass `-s`, and a block
+ID works anywhere a session ID goes. Use the inherited IDs for operations
+requested here or beside this agent. The user may be viewing another session.
+An explicit user target takes precedence.
 
-If an inherited ID is unavailable, check `rex whoami --json`. To find a named
+Current Rex releases do not set `REX_SESSION`. To get this agent's session or
+window ID, check `rex whoami --json`. To find a named
 session, use `rex ls --json`, then `rex session inspect <session-id> --json`.
 Use returned IDs in subsequent commands. A repository directory name does not
 identify a Rex session.
@@ -39,15 +42,15 @@ Native Rex commands accept options before `--`, followed by the program and
 its arguments. Set `project_dir` to the known absolute project path and pass it with `-c`.
 
 ```bash
-# An agent in a new tab of a known session, without moving focus.
-rex window new -s "$REX_SESSION" task-agent -c "$project_dir" \
+# An agent in a new tab of this agent's session, without moving focus.
+rex window new -s "$REX_BLOCK" task-agent -c "$project_dir" \
   --focus=false --json -- codex
 
 # A separate session in an existing checkout.
 rex new task-agent -c "$project_dir" --json -- codex
 
 # A process in a new pane beside a known block.
-rex split -s "$REX_SESSION" -b "$REX_BLOCK" --split=right \
+rex split -b "$REX_BLOCK" --split=right \
   --focus=false -c "$project_dir" --json -- npm run dev
 ```
 

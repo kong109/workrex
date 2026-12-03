@@ -61,4 +61,5 @@ changing focus. Per-server state lives under
 closed until the next explicit `sidebar on`.
 
 Workrex does not infer session identity from a repository basename. Keep
-`REX_SERVER`, `REX_SESSION`, and `REX_BLOCK` attached to commands launched by Rex.
+`REX_SERVER` and `REX_BLOCK` attached to commands launched by Rex. Workrex finds
+the session from the block.
