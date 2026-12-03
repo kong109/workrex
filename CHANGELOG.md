@@ -4,6 +4,14 @@ description: Release history for the Rex application
 editUrl: https://github.com/kong109/workrex/edit/main/CHANGELOG.md
 ---
 
+## v0.1.284-rex.2
+
+- Find the caller's Rex session from `REX_BLOCK` when `REX_SESSION` is
+  unset, as in terminals opened since Rex Server preview.23. This fixes
+  `session_grouping: source_tab`, window-mode `workrex add`, and the
+  sidebar's lookup of its own pane in those terminals. A warning is now
+  logged when grouping is on but no source tab is found (`#84`).
+
 ## v0.1.284-rex.1
 
 <!-- highlight: Rex-only workflows -->
