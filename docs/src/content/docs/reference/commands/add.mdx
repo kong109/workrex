@@ -70,8 +70,8 @@ These options allow you to skip expensive setup steps when they're not needed (e
 6. Sets up the configured terminal block layout and starts its commands.
 7. Focuses the block within its Rex session. Rex.app keeps showing the current tab; use the dashboard or sidebar to show the new task.
 
-In window mode, Workrex resolves the caller through `REX_SESSION` and
-`REX_BLOCK`. An explicit `--parent-session <label>` chooses a known session.
+In window mode, Workrex finds the caller's session from `REX_BLOCK`. An
+explicit `REX_SESSION` overrides it. An explicit `--parent-session <label>` chooses a known session.
 The command's working directory selects the Git repository, not a session.
 
 ## Remote workspaces

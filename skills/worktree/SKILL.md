@@ -116,7 +116,7 @@ For each target project:
 3. If the user explicitly requests a tab in an existing Rex session, resolve
    that session with `rex ls --json`, inspect its ID, and pass
    `--mode window --parent-session <label>`. A project basename is not a Rex
-   session label. Use known `REX_SESSION` and `REX_BLOCK` IDs only for operations
+   session label. Use the inherited `REX_BLOCK` ID only for operations
    requested in the caller's own session.
 
 ```bash

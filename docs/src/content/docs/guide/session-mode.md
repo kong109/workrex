@@ -104,8 +104,23 @@ session_grouping: source_tab
   from the same tab open as tabs inside its shared session.
 - **Local and remote hosts.** Works both locally and with `--remote <host>`: an
   agent working in a tab on your machine gets one shared session on each remote
-  host it spawns worktrees on, labeled after the source tab (falling back to the
-  project name for default `Window <hex>` tab labels).
+  host it spawns worktrees on. For example, an agent in a tab labeled
+  `auth rework` that runs these commands gets one `auth rework` session on
+  `devbox` with a `fix-login` tab and a `fix-signup` tab:
+
+  ```bash
+  workrex add fix-login --remote devbox -b -P login.md
+  workrex add fix-signup --remote devbox -b -P signup.md
+  ```
+
+- **Session labels.** The shared session takes the source tab's label. A
+  default `Window <hex>` tab label falls back to the project name. A local
+  shared session whose label would match the source session gets a
+  ` (worktrees)` suffix so the two stay apart in the Rex sidebar.
+- **Finding the source tab.** Workrex reads the source tab from the caller's
+  `REX_BLOCK`, so run `workrex add` inside a Rex pane. When it cannot find a
+  source tab, it logs a warning and creates a separate session for the
+  worktree.
 - **Nested and sibling spawns.** Running `workrex add` from inside an existing
   grouped worktree session locally, or spawning a sibling from a grouped remote
   agent, adds a tab to that same shared session. Reopening a stopped remote
