@@ -40,8 +40,10 @@ steps from your [configuration](/guide/configuration/).
 
 ## How workrex uses Rex
 
-Workrex connects to Rex using `REX_SERVER`. Rex supplies `REX_SESSION` and
-`REX_BLOCK` in its terminal blocks, so commands can target the caller precisely.
+Workrex connects to Rex using `REX_SERVER`. Rex supplies `REX_BLOCK` in its
+terminal blocks, and workrex finds the caller's session from that block, so
+commands can target the caller precisely. An explicit `REX_SESSION` overrides
+the block's session.
 
 - **One session per task.** Each worktree gets its own Rex session. To get one
   tab per task in the current session instead, set `mode: window`.

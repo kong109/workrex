@@ -187,6 +187,29 @@ pub trait Multiplexer: Send + Sync {
         Ok(None)
     }
 
+    /// The source tab to group a new worktree under. `session_grouping:
+    /// source_tab` falls back to ungrouped when there is none, so log why.
+    fn source_tab_for_grouping(&self) -> Option<SourceTab> {
+        match self.current_source_tab() {
+            Ok(Some(tab)) => Some(tab),
+            Ok(None) => {
+                tracing::warn!(
+                    backend = self.name(),
+                    "session_grouping is source_tab, but no source tab was found; not grouping"
+                );
+                None
+            }
+            Err(error) => {
+                tracing::warn!(
+                    backend = self.name(),
+                    error = %format_args!("{error:#}"),
+                    "session_grouping is source_tab, but finding the source tab failed; not grouping"
+                );
+                None
+            }
+        }
+    }
+
     /// Look up the live grouped Rex session already associated with `source_tab`, if any.
     fn source_tab_session_id(&self, source_tab: &SourceTab) -> Result<Option<String>> {
         let _ = source_tab;

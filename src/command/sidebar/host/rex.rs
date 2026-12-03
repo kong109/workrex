@@ -42,11 +42,16 @@ impl SidebarHost for RexBackend {
     /// Waits out a slow server: a sidebar that quits here closes its block,
     /// which the daemon then reads as the user closing it.
     fn pane_identity(&self) -> Option<HostPane> {
-        let own = RexBackend::own_block()?;
+        let own_view = || -> Result<_> {
+            let Some(own) = self.own_block()? else {
+                return Ok(None);
+            };
+            Ok(self.sidebar_view(&own.session_id)?.map(|view| (own, view)))
+        };
         let mut attempt = 0;
-        let view = loop {
-            match self.sidebar_view(&own.session_id) {
-                Ok(view) => break view?,
+        let (own, view) = loop {
+            match own_view() {
+                Ok(found) => break found?,
                 Err(error) => match link::Failure::from(error) {
                     link::Failure::Dead => return None,
                     link::Failure::Unsure(error) => {

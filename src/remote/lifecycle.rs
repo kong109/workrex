@@ -164,7 +164,7 @@ pub fn create(
     record.window_session = window_session;
     if record.session_group.is_none()
         && config.session_grouping() == crate::config::SessionGrouping::SourceTab
-        && let Ok(Some(tab)) = context.mux.current_source_tab()
+        && let Some(tab) = context.mux.source_tab_for_grouping()
     {
         let project_name = project_root
             .file_name()

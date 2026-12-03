@@ -942,9 +942,12 @@ pub fn in_rex_terminal() -> bool {
     std::env::var("REX_BLOCK").is_ok_and(|value| !value.is_empty())
 }
 
-/// The Rex pane workrex runs in, from `REX_SESSION` and `REX_BLOCK`.
+/// The Rex pane workrex runs in, from `REX_SESSION` and `REX_BLOCK`. Rex
+/// Server preview.23 and later set only `REX_BLOCK` in new terminals, so read
+/// the session through [`RexBackend::caller_session`].
 #[derive(Debug, Default)]
 struct Caller {
+    /// An explicit `REX_SESSION`, which overrides the block's own session.
     session: Option<SessionId>,
     block: Option<BlockId>,
     /// The block a dashboard layer was opened over.
@@ -1403,9 +1406,21 @@ impl RexBackend {
             .collect())
     }
 
+    /// The session workrex was run from: `REX_SESSION` when set, else the
+    /// session that holds `REX_BLOCK`.
+    fn caller_session(&self) -> Result<Option<SessionId>> {
+        if let Some(session) = &self.caller.session {
+            return Ok(Some(session.clone()));
+        }
+        match &self.caller.block {
+            Some(block) => self.session_of(block),
+            None => Ok(None),
+        }
+    }
+
     fn current_view(&self) -> Result<Option<SessionView>> {
-        match &self.caller.session {
-            Some(session) => found(self.view(session)),
+        match self.caller_session()? {
+            Some(session) => found(self.view(&session)),
             None => Ok(None),
         }
     }
@@ -1420,8 +1435,7 @@ impl RexBackend {
             return Ok(self.view(&session)?);
         }
         Err(anyhow!(
-            "Cannot tell which Rex session to use. Run {BIN} inside a Rex pane \
-             or set REX_SESSION."
+            "Cannot tell which Rex session to use. Run {BIN} inside a Rex pane."
         ))
     }
 
@@ -1638,7 +1652,10 @@ impl RexBackend {
 
     /// The Rex.app client that `shows_caller` allows a jump to switch.
     fn app_showing_caller(&self) -> Result<Option<ClientId>> {
-        let (Some(session), Some(block)) = (&self.caller.session, &self.caller.block) else {
+        let Some(block) = &self.caller.block else {
+            return Ok(None);
+        };
+        let Some(session) = self.caller_session()? else {
             return Ok(None);
         };
         let Some(owner) = found(self.block_call::<SizeReport>(block, "size", json!({})))?
@@ -1647,7 +1664,7 @@ impl RexBackend {
             return Ok(None);
         };
         let clients: ClientList = self.api("client.list", json!({}))?;
-        Ok(shows_caller(&clients, &owner, session).then_some(owner))
+        Ok(shows_caller(&clients, &owner, &session).then_some(owner))
     }
 
     /// Asks `app` to show `session`, at `window` if given. A refusal comes
@@ -1811,7 +1828,7 @@ impl RexBackend {
     fn labeled_session(&self, label: &str) -> Result<Option<SessionId>> {
         Ok(prefer_current(
             self.sessions_labeled(label)?,
-            self.caller.session.as_ref(),
+            self.caller_session()?.as_ref(),
         ))
     }
 
@@ -1853,11 +1870,7 @@ impl Multiplexer for RexBackend {
     }
 
     fn current_session_id(&self) -> Result<Option<String>> {
-        Ok(self
-            .caller
-            .session
-            .as_ref()
-            .map(|session| session.0.clone()))
+        Ok(self.caller_session()?.map(|session| session.0))
     }
 
     fn current_source_tab(&self) -> Result<Option<super::SourceTab>> {
@@ -3336,6 +3349,16 @@ mod tests {
             self
         }
 
+        /// A pane in a terminal from Rex Server preview.23 on, which sets
+        /// `REX_BLOCK` but not `REX_SESSION`.
+        pub(super) fn in_block(mut self, block: &str) -> Self {
+            self.rex.caller = Caller {
+                block: Some(BlockId(block.into())),
+                ..Caller::default()
+            };
+            self
+        }
+
         pub(super) fn calls(&self, needle: &str) -> Vec<String> {
             std::fs::read_to_string(self.dir.path().join("calls"))
                 .unwrap_or_default()
@@ -3344,6 +3367,54 @@ mod tests {
                 .map(str::to_string)
                 .collect()
         }
+    }
+
+    const FIXTURE_SESSION: &str = "session:01a19e60-6410-7e09-a3ee-f675512a3a06";
+    const FIXTURE_BLOCK: &str = "block:01a19e60-6442-727c-b026-9bb98fffd538";
+    const FIXTURE_WINDOW: &str = "window:01a19e60-645f-7b81-a5b3-80f93f61518c";
+
+    fn resolving_fake() -> FakeRex {
+        FakeRex::new(&[("target.resolve", RESOLVE), ("session.view", VIEW)])
+    }
+
+    #[test]
+    fn a_pane_with_only_a_block_finds_its_source_tab() {
+        let fake = resolving_fake().in_block(FIXTURE_BLOCK);
+        let tab = fake
+            .rex
+            .current_source_tab()
+            .unwrap()
+            .expect("a source tab");
+        assert_eq!(tab.id, FIXTURE_WINDOW);
+        assert_eq!(tab.label, "wr-feat-a");
+        assert_eq!(tab.session_id, FIXTURE_SESSION);
+        assert_eq!(tab.session_label, "fixture");
+    }
+
+    #[test]
+    fn a_pane_with_only_a_block_knows_its_session_and_window() {
+        let fake = resolving_fake().in_block(FIXTURE_BLOCK);
+        assert_eq!(
+            fake.rex.current_session_id().unwrap().as_deref(),
+            Some(FIXTURE_SESSION)
+        );
+        assert_eq!(
+            fake.rex.current_window_name().unwrap().as_deref(),
+            Some("wr-feat-a")
+        );
+        assert_eq!(fake.calls("target.resolve").len(), 1, "resolved once");
+    }
+
+    #[test]
+    fn a_pane_with_rex_session_set_skips_resolving_its_block() {
+        let fake = resolving_fake().in_pane(FIXTURE_SESSION, FIXTURE_BLOCK);
+        let tab = fake
+            .rex
+            .current_source_tab()
+            .unwrap()
+            .expect("a source tab");
+        assert_eq!(tab.id, FIXTURE_WINDOW);
+        assert!(fake.calls("target.resolve").is_empty());
     }
 
     #[test]
